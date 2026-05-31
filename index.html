@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Absensi Wajah — Pekerja Harian</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f4f1ec; --surface: #faf8f5; --surface2: #ede9e2; --border: #d6d0c6;
+    --text: #1a1814; --text2: #6b6760; --text3: #9b9790;
+    --accent: #2d6a4f; --accent-light: #d8f3e8; --accent-dim: #52b788;
+    --danger: #c1121f; --danger-light: #fde8ea;
+    --warn: #d4841a; --warn-light: #fef3e2;
+    --cut: #7b3fa0; --cut-light: #f3e8ff;
+    --radius: 12px; --radius-sm: 8px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.07), 0 4px 16px rgba(0,0,0,0.05);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.10), 0 12px 32px rgba(0,0,0,0.07);
+  }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; line-height: 1.6; }
+
+  /* HEADER */
+  header { background: var(--accent); color: #fff; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 12px rgba(0,0,0,0.15); }
+  .header-inner { max-width: 680px; margin: auto; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .header-brand { display: flex; align-items: center; gap: 10px; }
+  .header-icon { width: 36px; height: 36px; background: rgba(255,255,255,0.2); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .header-title { font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+  .header-sub { font-size: 12px; opacity: 0.75; }
+  .header-date { font-size: 12px; background: rgba(255,255,255,0.15); padding: 5px 12px; border-radius: 20px; font-weight: 500; white-space: nowrap; }
+
+  /* TABS */
+  .tabs { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 65px; z-index: 99; }
+  .tabs-inner { max-width: 680px; margin: auto; display: flex; }
+  .tab-btn { flex: 1; padding: 13px 8px; background: none; border: none; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; color: var(--text3); border-bottom: 2.5px solid transparent; transition: color .2s, border-color .2s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn:hover:not(.active) { color: var(--text2); }
+
+  main { max-width: 680px; margin: 0 auto; padding: 20px 16px 48px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* CARD */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; margin-bottom: 16px; }
+  .card-title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text2); margin-bottom: 14px; display: flex; align-items: center; gap: 7px; }
+
+  /* LOADER */
+  .spinner { width: 40px; height: 40px; border: 3px solid var(--surface2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loader-text { color: var(--text2); font-size: 14px; }
+  .loader-sub { color: var(--text3); font-size: 12px; margin-top: 4px; }
+
+  /* CAMERA */
+  #camera-section { display: none; }
+  .camera-wrap { position: relative; width: 100%; background: #111; border-radius: var(--radius); overflow: hidden; aspect-ratio: 4/3; max-height: 400px; }
+  #video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #face-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+  .face-overlay-hint { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.55); color: #fff; font-size: 12px; padding: 5px 14px; border-radius: 20px; white-space: nowrap; pointer-events: none; }
+  .face-frame { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-55%); width: 45%; aspect-ratio: 3/4; border: 2px dashed rgba(255,255,255,0.3); border-radius: 50% 50% 45% 45%; pointer-events: none; }
+
+  /* SWITCH CAM BUTTON — top-right corner of camera */
+  #btn-switch-cam {
+    position: absolute; top: 10px; right: 10px;
+    width: 40px; height: 40px;
+    background: rgba(0,0,0,0.45); color: #fff;
+    border: 1.5px solid rgba(255,255,255,0.35);
+    border-radius: 50%; font-size: 18px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: background .2s;
+    z-index: 10;
+  }
+  #btn-switch-cam:hover { background: rgba(0,0,0,0.65); }
+  #btn-switch-cam:active { transform: scale(0.93); }
+  #btn-switch-cam:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ABSEN BUTTON */
+  .absen-btn-wrap { margin-top: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #btn-absen { width: 100%; padding: 17px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius); font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; letter-spacing: 0.02em; cursor: pointer; transition: background .18s, transform .12s, box-shadow .18s; box-shadow: 0 4px 14px rgba(45,106,79,0.35); display: flex; align-items: center; justify-content: center; gap: 9px; }
+  #btn-absen:hover:not(:disabled) { background: #235c42; }
+  #btn-absen:active:not(:disabled) { transform: scale(0.98); }
+  #btn-absen:disabled { background: var(--surface2); color: var(--text3); box-shadow: none; cursor: not-allowed; }
+
+  /* COUNTER */
+  .counter-row { display: flex; align-items: center; justify-content: space-between; background: var(--accent-light); border: 1px solid #b7e4c7; border-radius: var(--radius-sm); padding: 12px 16px; margin-bottom: 16px; }
+  .counter-label { font-size: 13px; color: #1b4332; font-weight: 500; }
+  .counter-num { font-size: 24px; font-weight: 700; color: var(--accent); font-family: 'DM Mono', monospace; letter-spacing: -0.02em; }
+  .counter-sub { font-size: 11px; color: #52b788; }
+
+  /* STATUS */
+  #status-area { min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; padding: 12px 16px; text-align: center; transition: all .3s; }
+  .status-idle { background: transparent; color: transparent; }
+  .status-success { background: var(--accent-light); color: #1b4332; border: 1px solid #b7e4c7; }
+  .status-error { background: var(--danger-light); color: #7d0010; border: 1px solid #f5c6cb; }
+  .status-warn { background: var(--warn-light); color: #7a4e0a; border: 1px solid #fcd68c; }
+  .status-loading { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+
+  /* ABSEN LIST */
+  .absen-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+  .absen-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface2); border-radius: var(--radius-sm); font-size: 13px; }
+  .absen-avatar { width: 30px; height: 30px; background: var(--accent); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+  .absen-name { font-weight: 500; flex: 1; color: var(--text); }
+  .absen-time { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text3); }
+
+  /* REKAP ROWS */
+  .rekap-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .rekap-label { font-size: 13px; font-weight: 500; color: var(--text); min-width: 90px; flex-shrink: 0; }
+  .rekap-mid { flex: 1; display: flex; align-items: center; gap: 6px; }
+  .rekap-count { border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; font-family: 'DM Sans', sans-serif; font-size: 14px; background: var(--surface); color: var(--text); outline: none; width: 70px; transition: border-color .18s; }
+  .rekap-count:focus { border-color: var(--accent); }
+  .rekap-x { color: var(--text3); font-size: 13px; }
+  .rekap-rate { font-size: 12px; color: var(--text3); white-space: nowrap; }
+  .rekap-result { font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500; color: var(--accent); min-width: 90px; text-align: right; flex-shrink: 0; }
+  .rekap-auto { background: var(--surface2); border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; font-family: 'DM Mono', monospace; font-size: 14px; color: var(--text2); width: 70px; }
+
+  /* LAINNYA ROWS (pengeluaran tambahan — warna hijau) */
+  .lainnya-row { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; }
+  .lainnya-desc { flex: 1; border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; font-family: 'DM Sans', sans-serif; font-size: 13px; background: var(--surface); color: var(--text); outline: none; transition: border-color .18s; }
+  .lainnya-desc:focus { border-color: var(--accent); }
+  .lainnya-nominal { border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; font-family: 'DM Mono', monospace; font-size: 13px; background: var(--surface); color: var(--text); outline: none; width: 105px; transition: border-color .18s; }
+  .lainnya-nominal:focus { border-color: var(--accent); }
+  .lainnya-result { font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500; color: var(--accent); min-width: 80px; text-align: right; }
+
+  /* POTONGAN ROWS (pengurangan — warna ungu/merah) */
+  .potongan-row { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; }
+  .potongan-desc { flex: 1; border: 1.5px solid #d4b8e8; border-radius: var(--radius-sm); padding: 8px 10px; font-family: 'DM Sans', sans-serif; font-size: 13px; background: var(--surface); color: var(--text); outline: none; transition: border-color .18s; }
+  .potongan-desc:focus { border-color: var(--cut); }
+  .potongan-nominal { border: 1.5px solid #d4b8e8; border-radius: var(--radius-sm); padding: 8px 10px; font-family: 'DM Mono', monospace; font-size: 13px; background: var(--surface); color: var(--text); outline: none; width: 105px; transition: border-color .18s; }
+  .potongan-nominal:focus { border-color: var(--cut); }
+  .potongan-result { font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500; color: var(--cut); min-width: 80px; text-align: right; }
+
+  .btn-hapus { background: none; border: 1px solid var(--border); border-radius: 6px; width: 28px; height: 28px; cursor: pointer; color: var(--text3); font-size: 14px; display: flex; align-items: center; justify-content: center; transition: background .15s, color .15s, border-color .15s; flex-shrink: 0; }
+  .btn-hapus:hover { background: var(--danger-light); color: var(--danger); border-color: #f5b8be; }
+
+  .btn-tambah { background: none; border: 1.5px dashed var(--border); border-radius: var(--radius-sm); padding: 9px 16px; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; width: 100%; margin-top: 4px; transition: background .15s, border-color .15s; }
+  .btn-tambah.tambah-pengeluaran { color: var(--accent); }
+  .btn-tambah.tambah-pengeluaran:hover { background: var(--accent-light); border-color: var(--accent-dim); }
+  .btn-tambah.tambah-potongan { color: var(--cut); border-color: #d4b8e8; }
+  .btn-tambah.tambah-potongan:hover { background: var(--cut-light); border-color: var(--cut); }
+
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+  /* SUBTOTAL & TOTAL */
+  .subtotal-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: var(--radius-sm); margin-bottom: 8px; }
+  .subtotal-plus { background: #edf7f2; border: 1px solid #b7e4c7; }
+  .subtotal-minus { background: var(--cut-light); border: 1px solid #d4b8e8; }
+  .subtotal-label { font-size: 13px; font-weight: 500; }
+  .subtotal-label-plus { color: #1b4332; }
+  .subtotal-label-minus { color: var(--cut); }
+  .subtotal-val { font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 600; }
+  .subtotal-val-plus { color: var(--accent); }
+  .subtotal-val-minus { color: var(--cut); }
+
+  .total-row { display: flex; align-items: center; justify-content: space-between; background: var(--text); color: #fff; border-radius: var(--radius); padding: 18px 20px; margin-top: 8px; }
+  .total-label { font-size: 14px; font-weight: 600; letter-spacing: 0.02em; }
+  .total-amount { font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+
+  .btn-primary { width: 100%; padding: 15px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius); font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600; cursor: pointer; transition: background .18s, box-shadow .18s; box-shadow: 0 4px 14px rgba(45,106,79,0.3); display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; }
+  .btn-primary:hover { background: #235c42; }
+
+  /* RIWAYAT */
+  .riwayat-empty { text-align: center; padding: 40px 20px; color: var(--text3); font-size: 14px; }
+  .riwayat-item { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; margin-bottom: 10px; }
+  .riwayat-header { display: flex; align-items: center; padding: 14px 16px; cursor: pointer; gap: 12px; transition: background .15s; }
+  .riwayat-header:hover { background: var(--surface2); }
+  .riwayat-date-badge { background: var(--accent); color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; font-family: 'DM Mono', monospace; white-space: nowrap; }
+  .riwayat-info { flex: 1; }
+  .riwayat-pekerja { font-size: 13px; font-weight: 500; color: var(--text); }
+  .riwayat-total { font-size: 12px; color: var(--text3); font-family: 'DM Mono', monospace; margin-top: 1px; }
+  .riwayat-chevron { color: var(--text3); font-size: 16px; transition: transform .25s; }
+  .riwayat-item.open .riwayat-chevron { transform: rotate(180deg); }
+  .riwayat-body { display: none; padding: 0 16px 14px; border-top: 1px solid var(--border); }
+  .riwayat-item.open .riwayat-body { display: block; }
+  .riwayat-detail-row { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; border-bottom: 1px solid var(--surface2); }
+  .riwayat-detail-row:last-child { border-bottom: none; }
+  .riwayat-detail-label { color: var(--text2); }
+  .riwayat-detail-val { font-family: 'DM Mono', monospace; font-weight: 500; color: var(--text); }
+  .riwayat-detail-val.minus { color: var(--cut); }
+  .btn-hapus-riwayat { margin-top: 10px; background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 7px 14px; font-size: 12px; color: var(--danger); cursor: pointer; font-family: 'DM Sans', sans-serif; transition: background .15s; }
+  .btn-hapus-riwayat:hover { background: var(--danger-light); }
+
+  /* MODAL */
+  #success-modal { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; padding: 20px; }
+  #success-modal.visible { display: flex; }
+  .modal-card { background: var(--surface); border-radius: 20px; padding: 32px 28px; text-align: center; max-width: 320px; width: 100%; box-shadow: var(--shadow-md); animation: popIn .3s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .modal-icon { width: 64px; height: 64px; background: var(--accent-light); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 30px; }
+  .modal-title { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  .modal-sub { font-size: 13px; color: var(--text2); margin-bottom: 20px; }
+  .modal-num { font-family: 'DM Mono', monospace; font-size: 36px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+  .modal-label { font-size: 12px; color: var(--text3); margin-bottom: 20px; }
+  .btn-close-modal { background: var(--accent); color: #fff; border: none; border-radius: var(--radius); padding: 12px 32px; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600; cursor: pointer; }
+
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .badge { background: var(--accent-light); color: var(--accent); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 20px; letter-spacing: 0.04em; }
+
+  @media (max-width: 420px) {
+    .rekap-label { min-width: 72px; }
+    .rekap-result { min-width: 72px; }
+    .total-amount { font-size: 18px; }
+    .lainnya-nominal, .potongan-nominal { width: 90px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="header-brand">
+      <div class="header-icon">🌾</div>
+      <div>
+        <div class="header-title">Absensi Pekerja</div>
+        <div class="header-sub">Deteksi Wajah Otomatis</div>
+      </div>
+    </div>
+    <div class="header-date" id="header-date"></div>
+  </div>
+</header>
+
+<nav class="tabs">
+  <div class="tabs-inner">
+    <button class="tab-btn active" data-tab="absen" onclick="switchTab('absen')">📋 Absensi</button>
+    <button class="tab-btn" data-tab="rekap" onclick="switchTab('rekap')">💰 Rekap</button>
+    <button class="tab-btn" data-tab="riwayat" onclick="switchTab('riwayat')">📅 Riwayat</button>
+  </div>
+</nav>
+
+<main>
+
+  <!-- ═══ TAB ABSENSI ═══ -->
+  <div id="tab-absen" class="tab-panel active">
+
+    <div class="counter-row">
+      <div>
+        <div class="counter-label">Pekerja absen hari ini</div>
+        <div class="counter-sub" id="last-absen-time">Belum ada absensi</div>
+      </div>
+      <div class="counter-num" id="counter">0</div>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div id="loader-section" style="padding:40px 20px;text-align:center;">
+        <div class="spinner"></div>
+        <div class="loader-text">Memuat model deteksi wajah…</div>
+        <div class="loader-sub">Koneksi internet diperlukan untuk pertama kali</div>
+      </div>
+      <div id="camera-section" style="padding:16px;">
+        <div class="camera-wrap">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="face-canvas"></canvas>
+          <div class="face-frame"></div>
+          <div class="face-overlay-hint" id="face-hint">Posisikan wajah di dalam bingkai</div>
+          <!-- SWITCH CAMERA BUTTON -->
+          <button id="btn-switch-cam" onclick="switchCamera()" title="Ganti kamera">🔄</button>
+        </div>
+        <div class="absen-btn-wrap">
+          <div id="status-area" class="status-idle"></div>
+          <button id="btn-absen" onclick="doAbsen()">
+            <span>👤</span> ABSEN SEKARANG
+          </button>
+          <div style="font-size:11px;color:var(--text3);text-align:center;">
+            Pastikan wajah terlihat jelas, klik tombol untuk absen
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-header">
+        <div class="card-title" style="margin-bottom:0;">📝 Daftar Absen Hari Ini</div>
+        <span class="badge" id="counter-badge">0 orang</span>
+      </div>
+      <ul class="absen-list" id="absen-list">
+        <li style="color:var(--text3);font-size:13px;padding:12px 0;text-align:center;">Belum ada absensi hari ini</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <!-- ═══ TAB REKAP ═══ -->
+  <div id="tab-rekap" class="tab-panel">
+    <div class="card">
+      <div class="card-title">💰 Pengeluaran</div>
+
+      <!-- Pekerja (auto) -->
+      <div class="rekap-row">
+        <div class="rekap-label">Pekerja</div>
+        <div class="rekap-mid">
+          <div class="rekap-auto" id="rekap-pekerja-count">0</div>
+          <span class="rekap-x">×</span>
+          <span class="rekap-rate">Rp 65.000</span>
+        </div>
+        <div class="rekap-result" id="rekap-pekerja-result">Rp 0</div>
+      </div>
+
+      <!-- Ngobat -->
+      <div class="rekap-row">
+        <div class="rekap-label">Ngobat</div>
+        <div class="rekap-mid">
+          <input type="number" class="rekap-count" id="ngobat-count" min="0" value="0" oninput="updateRekap()">
+          <span class="rekap-x">×</span>
+          <span class="rekap-rate">Rp 15.000</span>
+        </div>
+        <div class="rekap-result" id="ngobat-result">Rp 0</div>
+      </div>
+
+      <!-- Nyangkul -->
+      <div class="rekap-row">
+        <div class="rekap-label">Nyangkul</div>
+        <div class="rekap-mid">
+          <input type="number" class="rekap-count" id="nyangkul-count" min="0" value="0" oninput="updateRekap()">
+          <span class="rekap-x">×</span>
+          <span class="rekap-rate">Rp 10.000</span>
+        </div>
+        <div class="rekap-result" id="nyangkul-result">Rp 0</div>
+      </div>
+
+      <!-- Lembur -->
+      <div class="rekap-row">
+        <div class="rekap-label">Lembur</div>
+        <div class="rekap-mid">
+          <input type="number" class="rekap-count" id="lembur-jam" min="0" value="0" oninput="updateRekap()">
+          <span class="rekap-x">jam</span>
+          <span class="rekap-rate">× Rp 10.000</span>
+        </div>
+        <div class="rekap-result" id="lembur-result">Rp 0</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Pengeluaran Lainnya -->
+      <div class="card-title">📦 Pengeluaran Lainnya</div>
+      <div id="lainnya-container"></div>
+      <button class="btn-tambah tambah-pengeluaran" onclick="tambahLainnya()">＋ Tambah Pengeluaran Lainnya</button>
+
+      <div class="divider"></div>
+
+      <!-- Subtotal pengeluaran -->
+      <div class="subtotal-row subtotal-plus">
+        <span class="subtotal-label subtotal-label-plus">Subtotal Pengeluaran</span>
+        <span class="subtotal-val subtotal-val-plus" id="subtotal-plus">Rp 0</span>
+      </div>
+
+      <!-- ═══ POTONGAN ═══ -->
+      <div class="card-title" style="margin-top:4px;">✂️ Potongan / Pengurangan</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:10px;">
+        Contoh: pulang setengah hari, kerusakan alat, dll.
+      </div>
+      <div id="potongan-container"></div>
+      <button class="btn-tambah tambah-potongan" onclick="tambahPotongan()">＋ Tambah Potongan</button>
+
+      <div class="divider"></div>
+
+      <!-- Subtotal potongan -->
+      <div class="subtotal-row subtotal-minus">
+        <span class="subtotal-label subtotal-label-minus">Total Potongan</span>
+        <span class="subtotal-val subtotal-val-minus" id="subtotal-minus">− Rp 0</span>
+      </div>
+
+      <!-- GRAND TOTAL -->
+      <div class="total-row">
+        <div class="total-label">TOTAL BERSIH</div>
+        <div class="total-amount" id="grand-total">Rp 0</div>
+      </div>
+
+      <button class="btn-primary" onclick="simpanRekap()">
+        💾 Simpan Rekap Hari Ini
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ TAB RIWAYAT ═══ -->
+  <div id="tab-riwayat" class="tab-panel">
+    <div class="card">
+      <div class="card-title">📅 Riwayat Rekap Harian</div>
+      <div id="riwayat-container">
+        <div class="riwayat-empty">Belum ada riwayat tersimpan</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- SUCCESS MODAL -->
+<div id="success-modal">
+  <div class="modal-card">
+    <div class="modal-icon">✅</div>
+    <div class="modal-title">Absensi Berhasil!</div>
+    <div class="modal-sub">Wajah terdeteksi dan dicatat</div>
+    <div class="modal-num" id="modal-num">1</div>
+    <div class="modal-label">pekerja absen hari ini</div>
+    <button class="btn-close-modal" onclick="closeModal()">Oke</button>
+  </div>
+</div>
+
+<script>
+// ── CONSTANTS ──
+const MODEL_URL      = 'https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights';
+const THRESHOLD      = 0.35;  // ketat: wajah sama beda ekspresi tetap ditolak
+const SNAPSHOT_COUNT = 3;     // ambil 3 descriptor per orang saat absen
+const LOOP_INPUT_SIZE  = 160; // ringan untuk preview loop
+const ABSEN_INPUT_SIZE = 320; // akurat saat proses absen
+const LOOP_INTERVAL    = 900; // ms — hemat CPU
+const RATE_PEKERJA  = 65000;
+const RATE_NGOBAT   = 15000;
+const RATE_NYANGKUL = 10000;
+const RATE_LEMBUR   = 10000;
+
+// ── STATE ──
+let modelsLoaded = false;
+let isProcessing = false;
+let isSwitching  = false;
+let currentStream = null;
+let currentFacing = 'environment'; // default kamera belakang
+let lainnyaId = 0;
+let potonganId = 0;
+
+// ── DATE UTILS ──
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function formatDate(key) {
+  const [y,m,d] = key.split('-');
+  const names = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  return `${parseInt(d)} ${names[parseInt(m)-1]} ${y}`;
+}
+function formatTime(ts) {
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+}
+function formatRp(n) { return 'Rp ' + Math.round(n).toLocaleString('id-ID'); }
+
+// ── HEADER DATE ──
+(function() {
+  const d = new Date();
+  const days   = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+  const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  document.getElementById('header-date').textContent = `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
+})();
+
+// ── LOCALSTORAGE ──
+function getAbsenData() {
+  try { const r = localStorage.getItem('absen_'+todayKey()); return r ? JSON.parse(r) : {list:[],descriptors:[]}; }
+  catch(e) { return {list:[],descriptors:[]}; }
+}
+function saveAbsenData(data) { localStorage.setItem('absen_'+todayKey(), JSON.stringify(data)); }
+function getRiwayat() {
+  try { const r = localStorage.getItem('riwayat'); return r ? JSON.parse(r) : []; }
+  catch(e) { return []; }
+}
+function saveRiwayat(data) { localStorage.setItem('riwayat', JSON.stringify(data)); }
+function getRekap() {
+  try { const r = localStorage.getItem('rekap_'+todayKey()); return r ? JSON.parse(r) : null; }
+  catch(e) { return null; }
+}
+
+// ── TABS ──
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  document.querySelector(`[data-tab="${name}"]`).classList.add('active');
+  if (name === 'riwayat') renderRiwayat();
+  if (name === 'rekap')   { loadRekapFromStorage(); updateRekap(); }
+}
+
+// ── MODEL LOADING ──
+async function loadModels() {
+  try {
+    await Promise.all([
+      faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
+      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL)
+    ]);
+    modelsLoaded = true;
+    startCamera('environment');
+  } catch(e) {
+    document.getElementById('loader-section').innerHTML = `
+      <div style="text-align:center;padding:20px;">
+        <div style="font-size:36px;margin-bottom:12px;">⚠️</div>
+        <div style="font-weight:600;margin-bottom:6px;">Gagal memuat model</div>
+        <div style="font-size:13px;color:var(--text3);margin-bottom:16px;">Periksa koneksi internet lalu muat ulang halaman</div>
+        <button onclick="location.reload()" style="background:var(--accent);color:#fff;border:none;padding:10px 20px;border-radius:8px;cursor:pointer;font-size:14px;">🔄 Muat Ulang</button>
+      </div>`;
+  }
+}
+
+// ── CAMERA ──
+async function startCamera(facing) {
+  // Stop existing stream
+  if (currentStream) {
+    currentStream.getTracks().forEach(t => t.stop());
+    currentStream = null;
+  }
+  currentFacing = facing;
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facing }, width: { ideal: 640 }, height: { ideal: 480 } }
+    });
+    currentStream = stream;
+    const video = document.getElementById('video');
+    video.srcObject = stream;
+
+    // Mirror only for front camera
+    video.style.transform = (facing === 'user') ? 'scaleX(-1)' : 'none';
+    document.getElementById('face-canvas').style.transform = (facing === 'user') ? 'scaleX(-1)' : 'none';
+
+    await new Promise(r => video.addEventListener('loadedmetadata', r, { once: true }));
+    document.getElementById('loader-section').style.display = 'none';
+    document.getElementById('camera-section').style.display = 'block';
+    startFaceDetectionLoop();
+  } catch(e) {
+    document.getElementById('loader-section').innerHTML = `
+      <div style="text-align:center;padding:20px;">
+        <div style="font-size:36px;margin-bottom:12px;">📷</div>
+        <div style="font-weight:600;margin-bottom:6px;">Akses kamera ditolak</div>
+        <div style="font-size:13px;color:var(--text3);">Izinkan akses kamera di browser lalu muat ulang</div>
+      </div>`;
+  }
+}
+
+// ── SWITCH CAMERA ──
+async function switchCamera() {
+  if (isSwitching) return;
+  isSwitching = true;
+  const btn = document.getElementById('btn-switch-cam');
+  btn.disabled = true;
+  btn.textContent = '⏳';
+
+  const newFacing = currentFacing === 'environment' ? 'user' : 'environment';
+  await startCamera(newFacing);
+
+  btn.textContent = '🔄';
+  btn.disabled = false;
+  isSwitching = false;
+}
+
+// ── DETECTION LOOP ──
+let detectionInterval = null;
+function startFaceDetectionLoop() {
+  if (detectionInterval) clearInterval(detectionInterval);
+  const video  = document.getElementById('video');
+  const canvas = document.getElementById('face-canvas');
+  const hint   = document.getElementById('face-hint');
+
+  detectionInterval = setInterval(async () => {
+    if (isProcessing || video.videoWidth === 0) return;
+    canvas.width  = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    const det = await faceapi.detectSingleFace(
+      video, new faceapi.SsdMobilenetv1Options({ inputSize: LOOP_INPUT_SIZE, scoreThreshold: 0.5 })
+    );
+
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (det) {
+      const { x, y, width, height } = det.box;
+      ctx.strokeStyle = '#52b788'; ctx.lineWidth = 3;
+      ctx.strokeRect(x, y, width, height);
+      ctx.fillStyle = 'rgba(82,183,136,0.12)';
+      ctx.fillRect(x, y, width, height);
+      hint.textContent = '✅ Wajah terdeteksi — klik ABSEN';
+      hint.style.background = 'rgba(45,106,79,0.7)';
+    } else {
+      hint.textContent = 'Posisikan wajah di dalam bingkai';
+      hint.style.background = 'rgba(0,0,0,0.55)';
+    }
+  }, LOOP_INTERVAL);
+}
+
+// ── ABSENSI ──
+async function doAbsen() {
+  if (isProcessing || !modelsLoaded) return;
+  isProcessing = true;
+
+  // Hentikan loop sementara agar tidak rebutan CPU
+  if (detectionInterval) { clearInterval(detectionInterval); detectionInterval = null; }
+
+  const btn = document.getElementById('btn-absen');
+  btn.disabled = true;
+  setStatus('loading', '⏳ Mendeteksi wajah…');
+
+  try {
+    const video = document.getElementById('video');
+    const opts  = new faceapi.SsdMobilenetv1Options({ inputSize: ABSEN_INPUT_SIZE, scoreThreshold: 0.5 });
+
+    // Ambil snapshot pertama dulu untuk cek cepat ada wajah tidak
+    btn.innerHTML = '<span>⏳</span> Scan 1/3…';
+    const det1 = await faceapi.detectSingleFace(video, opts).withFaceLandmarks().withFaceDescriptor();
+    if (!det1) {
+      setStatus('error', '❌ Wajah tidak terdeteksi. Posisikan wajah dengan jelas lalu coba lagi.');
+      resetBtn(); startFaceDetectionLoop(); return;
+    }
+
+    // Cek duplikat dulu dari snapshot pertama sebelum ambil snapshot berikutnya
+    const data = getAbsenData();
+    if (isDuplicate(det1.descriptor, data.descriptors)) {
+      setStatus('warn', '⚠️ Wajah ini sudah absen hari ini!');
+      resetBtn(); startFaceDetectionLoop(); return;
+    }
+
+    // Ambil 2 snapshot tambahan dengan jeda kecil
+    btn.innerHTML = '<span>⏳</span> Scan 2/3…';
+    await new Promise(r => setTimeout(r, 300));
+    const det2 = await faceapi.detectSingleFace(video, opts).withFaceLandmarks().withFaceDescriptor();
+
+    btn.innerHTML = '<span>⏳</span> Scan 3/3…';
+    await new Promise(r => setTimeout(r, 300));
+    const det3 = await faceapi.detectSingleFace(video, opts).withFaceLandmarks().withFaceDescriptor();
+
+    // Kumpulkan descriptor yang berhasil (minimal 1 sudah ada dari det1)
+    const snapshots = [Array.from(det1.descriptor)];
+    if (det2) snapshots.push(Array.from(det2.descriptor));
+    if (det3) snapshots.push(Array.from(det3.descriptor));
+
+    // Simpan semua snapshot sebagai array descriptor untuk orang ini
+    const now = Date.now();
+    const idx = data.list.length + 1;
+    data.list.push({ idx, time: now });
+    data.descriptors.push(snapshots); // simpan sebagai array of arrays
+    saveAbsenData(data);
+
+    renderAbsenList();
+    updateCounter();
+    updateRekapPekerja();
+    showSuccessModal(idx);
+    setStatus('success', `✅ Absensi #${idx} berhasil dicatat pukul ${formatTime(now)}`);
+
+  } catch(e) {
+    setStatus('error', '❌ Terjadi kesalahan. Coba lagi.');
+  }
+
+  resetBtn();
+  startFaceDetectionLoop(); // hidupkan lagi loop
+}
+
+// cek apakah descriptor baru mirip dengan salah satu snapshot yang tersimpan
+function isDuplicate(newDesc, allDescriptors) {
+  for (const entry of allDescriptors) {
+    const snapshots = Array.isArray(entry[0]) ? entry : [entry];
+    for (const snap of snapshots) {
+      const dist = euclidean(newDesc, new Float32Array(Object.values(snap)));
+      if (dist < THRESHOLD) return true;
+    }
+  }
+  return false;
+}
+
+function euclidean(a, b) {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) { const d = a[i]-b[i]; s += d*d; }
+  return Math.sqrt(s);
+}
+
+function resetBtn() {
+  isProcessing = false;
+  const btn = document.getElementById('btn-absen');
+  btn.disabled = false;
+  btn.innerHTML = '<span>👤</span> ABSEN SEKARANG';
+}
+
+function setStatus(type, msg) {
+  const el = document.getElementById('status-area');
+  el.className = 'status-'+type;
+  el.textContent = msg;
+  if (['success','error','warn'].includes(type))
+    setTimeout(() => { el.className='status-idle'; el.textContent=''; }, 5000);
+}
+
+// ── ABSEN LIST ──
+function renderAbsenList() {
+  const data = getAbsenData();
+  const list = document.getElementById('absen-list');
+  if (!data.list.length) {
+    list.innerHTML = '<li style="color:var(--text3);font-size:13px;padding:12px 0;text-align:center;">Belum ada absensi hari ini</li>';
+    return;
+  }
+  list.innerHTML = data.list.slice().reverse().map(item => `
+    <li class="absen-item">
+      <div class="absen-avatar">${item.idx}</div>
+      <div class="absen-name">Pekerja #${item.idx}</div>
+      <div class="absen-time">${formatTime(item.time)}</div>
+    </li>`).join('');
+}
+
+function updateCounter() {
+  const data = getAbsenData();
+  const n = data.list.length;
+  document.getElementById('counter').textContent = n;
+  document.getElementById('counter-badge').textContent = n + ' orang';
+  if (n > 0) {
+    const last = data.list[data.list.length-1];
+    document.getElementById('last-absen-time').textContent = 'Terakhir: ' + formatTime(last.time);
+  }
+}
+
+// ── MODAL ──
+function showSuccessModal(num) { document.getElementById('modal-num').textContent = num; document.getElementById('success-modal').classList.add('visible'); }
+function closeModal() { document.getElementById('success-modal').classList.remove('visible'); }
+
+// ── REKAP ──
+function updateRekapPekerja() {
+  const n = getAbsenData().list.length;
+  document.getElementById('rekap-pekerja-count').textContent = n;
+  document.getElementById('rekap-pekerja-result').textContent = formatRp(n * RATE_PEKERJA);
+  updateRekap();
+}
+
+function updateRekap() {
+  const pekerja  = getAbsenData().list.length * RATE_PEKERJA;
+  const ngobat   = (parseInt(document.getElementById('ngobat-count')?.value)  || 0) * RATE_NGOBAT;
+  const nyangkul = (parseInt(document.getElementById('nyangkul-count')?.value)|| 0) * RATE_NYANGKUL;
+  const lembur   = (parseInt(document.getElementById('lembur-jam')?.value)    || 0) * RATE_LEMBUR;
+
+  document.getElementById('rekap-pekerja-count').textContent = getAbsenData().list.length;
+  document.getElementById('rekap-pekerja-result').textContent = formatRp(pekerja);
+  document.getElementById('ngobat-result').textContent   = formatRp(ngobat);
+  document.getElementById('nyangkul-result').textContent = formatRp(nyangkul);
+  document.getElementById('lembur-result').textContent   = formatRp(lembur);
+
+  // Pengeluaran lainnya
+  let lainnyaTotal = 0;
+  document.querySelectorAll('.lainnya-row').forEach(row => {
+    const val = parseInt(row.querySelector('.lainnya-nominal')?.value) || 0;
+    row.querySelector('.lainnya-result').textContent = formatRp(val);
+    lainnyaTotal += val;
+  });
+
+  // Potongan
+  let potonganTotal = 0;
+  document.querySelectorAll('.potongan-row').forEach(row => {
+    const val = parseInt(row.querySelector('.potongan-nominal')?.value) || 0;
+    row.querySelector('.potongan-result').textContent = '− ' + formatRp(val);
+    potonganTotal += val;
+  });
+
+  const subtotalPlus = pekerja + ngobat + nyangkul + lembur + lainnyaTotal;
+  const grand = subtotalPlus - potonganTotal;
+
+  document.getElementById('subtotal-plus').textContent = formatRp(subtotalPlus);
+  document.getElementById('subtotal-minus').textContent = '− ' + formatRp(potonganTotal);
+  document.getElementById('grand-total').textContent = formatRp(Math.max(0, grand));
+}
+
+// Pengeluaran Lainnya
+function tambahLainnya() {
+  const id = 'lainnya-'+(++lainnyaId);
+  const row = document.createElement('div');
+  row.className = 'lainnya-row'; row.id = id;
+  row.innerHTML = `
+    <input type="text" class="lainnya-desc" placeholder="Keterangan…" oninput="updateRekap()">
+    <input type="number" class="lainnya-nominal" min="0" placeholder="0" oninput="updateRekap()">
+    <div class="lainnya-result">Rp 0</div>
+    <button class="btn-hapus" onclick="hapusRow('${id}')" title="Hapus">✕</button>`;
+  document.getElementById('lainnya-container').appendChild(row);
+  updateRekap();
+}
+
+// Potongan
+function tambahPotongan() {
+  const id = 'potongan-'+(++potonganId);
+  const row = document.createElement('div');
+  row.className = 'potongan-row'; row.id = id;
+  row.innerHTML = `
+    <input type="text" class="potongan-desc" placeholder="Keterangan potongan…" oninput="updateRekap()">
+    <input type="number" class="potongan-nominal" min="0" placeholder="0" oninput="updateRekap()">
+    <div class="potongan-result">− Rp 0</div>
+    <button class="btn-hapus" onclick="hapusRow('${id}')" title="Hapus">✕</button>`;
+  document.getElementById('potongan-container').appendChild(row);
+  updateRekap();
+}
+
+function hapusRow(id) {
+  const el = document.getElementById(id);
+  if (el) { el.remove(); updateRekap(); }
+}
+
+// ── SIMPAN REKAP ──
+function getRekapValues() {
+  const lainnya = [];
+  document.querySelectorAll('.lainnya-row').forEach(row => {
+    const desc = row.querySelector('.lainnya-desc')?.value || '';
+    const val  = parseInt(row.querySelector('.lainnya-nominal')?.value) || 0;
+    if (desc || val) lainnya.push({ desc, val });
+  });
+  const potongan = [];
+  document.querySelectorAll('.potongan-row').forEach(row => {
+    const desc = row.querySelector('.potongan-desc')?.value || '';
+    const val  = parseInt(row.querySelector('.potongan-nominal')?.value) || 0;
+    if (desc || val) potongan.push({ desc, val });
+  });
+  return {
+    pekerja:  getAbsenData().list.length,
+    ngobat:   parseInt(document.getElementById('ngobat-count')?.value)   || 0,
+    nyangkul: parseInt(document.getElementById('nyangkul-count')?.value) || 0,
+    lembur:   parseInt(document.getElementById('lembur-jam')?.value)     || 0,
+    lainnya, potongan
+  };
+}
+
+function simpanRekap() {
+  const v = getRekapValues();
+  const pekerja  = v.pekerja  * RATE_PEKERJA;
+  const ngobat   = v.ngobat   * RATE_NGOBAT;
+  const nyangkul = v.nyangkul * RATE_NYANGKUL;
+  const lembur   = v.lembur   * RATE_LEMBUR;
+  const lainnyaTotal  = v.lainnya.reduce((s,i) => s+i.val, 0);
+  const potonganTotal = v.potongan.reduce((s,i) => s+i.val, 0);
+  const subtotal = pekerja + ngobat + nyangkul + lembur + lainnyaTotal;
+  const grand    = Math.max(0, subtotal - potonganTotal);
+
+  const entry = {
+    tanggal: todayKey(), pekerja: v.pekerja,
+    ngobat: v.ngobat, nyangkul: v.nyangkul, lembur: v.lembur,
+    lainnya: v.lainnya, potongan: v.potongan,
+    subtotal, potonganTotal, total: grand, savedAt: Date.now()
+  };
+
+  const riwayat = getRiwayat().filter(r => r.tanggal !== todayKey());
+  riwayat.unshift(entry);
+  saveRiwayat(riwayat);
+  localStorage.setItem('rekap_'+todayKey(), JSON.stringify(entry));
+  alert('✅ Rekap berhasil disimpan ke riwayat!');
+}
+
+function loadRekapFromStorage() {
+  const saved = getRekap();
+  if (!saved) return;
+  if (document.getElementById('ngobat-count'))   document.getElementById('ngobat-count').value   = saved.ngobat   || 0;
+  if (document.getElementById('nyangkul-count')) document.getElementById('nyangkul-count').value = saved.nyangkul || 0;
+  if (document.getElementById('lembur-jam'))     document.getElementById('lembur-jam').value     = saved.lembur   || 0;
+
+  // lainnya
+  document.getElementById('lainnya-container').innerHTML = '';
+  lainnyaId = 0;
+  (saved.lainnya || []).forEach(item => {
+    tambahLainnya();
+    const rows = document.querySelectorAll('.lainnya-row');
+    const last = rows[rows.length-1];
+    if (last) { last.querySelector('.lainnya-desc').value = item.desc||''; last.querySelector('.lainnya-nominal').value = item.val||0; }
+  });
+
+  // potongan
+  document.getElementById('potongan-container').innerHTML = '';
+  potonganId = 0;
+  (saved.potongan || []).forEach(item => {
+    tambahPotongan();
+    const rows = document.querySelectorAll('.potongan-row');
+    const last = rows[rows.length-1];
+    if (last) { last.querySelector('.potongan-desc').value = item.desc||''; last.querySelector('.potongan-nominal').value = item.val||0; }
+  });
+}
+
+// ── RIWAYAT ──
+function renderRiwayat() {
+  const riwayat = getRiwayat();
+  const container = document.getElementById('riwayat-container');
+  if (!riwayat.length) { container.innerHTML = '<div class="riwayat-empty">📭 Belum ada riwayat tersimpan</div>'; return; }
+
+  container.innerHTML = riwayat.map((entry, i) => {
+    const lainnyaRows = (entry.lainnya||[]).map(l =>
+      `<div class="riwayat-detail-row"><span class="riwayat-detail-label">└ ${l.desc||'Lainnya'}</span><span class="riwayat-detail-val">${formatRp(l.val)}</span></div>`
+    ).join('');
+    const potonganRows = (entry.potongan||[]).map(p =>
+      `<div class="riwayat-detail-row"><span class="riwayat-detail-label">└ ${p.desc||'Potongan'}</span><span class="riwayat-detail-val minus">− ${formatRp(p.val)}</span></div>`
+    ).join('');
+
+    return `
+      <div class="riwayat-item" id="ri-${i}">
+        <div class="riwayat-header" onclick="toggleRiwayat(${i})">
+          <div class="riwayat-date-badge">${formatDate(entry.tanggal)}</div>
+          <div class="riwayat-info">
+            <div class="riwayat-pekerja">👥 ${entry.pekerja} pekerja hadir</div>
+            <div class="riwayat-total">Total bersih: ${formatRp(entry.total)}</div>
+          </div>
+          <span class="riwayat-chevron">▾</span>
+        </div>
+        <div class="riwayat-body">
+          <div style="height:10px;"></div>
+          <div class="riwayat-detail-row"><span class="riwayat-detail-label">Pekerja (${entry.pekerja} × Rp 65.000)</span><span class="riwayat-detail-val">${formatRp(entry.pekerja*RATE_PEKERJA)}</span></div>
+          <div class="riwayat-detail-row"><span class="riwayat-detail-label">Ngobat (${entry.ngobat} × Rp 15.000)</span><span class="riwayat-detail-val">${formatRp(entry.ngobat*RATE_NGOBAT)}</span></div>
+          <div class="riwayat-detail-row"><span class="riwayat-detail-label">Nyangkul (${entry.nyangkul} × Rp 10.000)</span><span class="riwayat-detail-val">${formatRp(entry.nyangkul*RATE_NYANGKUL)}</span></div>
+          <div class="riwayat-detail-row"><span class="riwayat-detail-label">Lembur (${entry.lembur} jam × Rp 10.000)</span><span class="riwayat-detail-val">${formatRp(entry.lembur*RATE_LEMBUR)}</span></div>
+          ${lainnyaRows}
+          <div class="riwayat-detail-row" style="font-weight:600;"><span class="riwayat-detail-label">Subtotal Pengeluaran</span><span class="riwayat-detail-val">${formatRp(entry.subtotal||entry.total)}</span></div>
+          ${potonganRows}
+          ${(entry.potonganTotal||0)>0 ? `<div class="riwayat-detail-row"><span class="riwayat-detail-label">Total Potongan</span><span class="riwayat-detail-val minus">− ${formatRp(entry.potonganTotal)}</span></div>` : ''}
+          <div class="riwayat-detail-row" style="font-weight:700;border-top:1px solid var(--border);padding-top:6px;margin-top:4px;">
+            <span class="riwayat-detail-label">TOTAL BERSIH</span>
+            <span class="riwayat-detail-val" style="color:var(--accent);">${formatRp(entry.total)}</span>
+          </div>
+          <button class="btn-hapus-riwayat" onclick="hapusRiwayat('${entry.tanggal}',event)">🗑 Hapus data ini</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function toggleRiwayat(i) { document.getElementById('ri-'+i).classList.toggle('open'); }
+function hapusRiwayat(tanggal, e) {
+  e.stopPropagation();
+  if (!confirm('Hapus data rekap tanggal '+formatDate(tanggal)+'?')) return;
+  saveRiwayat(getRiwayat().filter(r => r.tanggal !== tanggal));
+  renderRiwayat();
+}
+
+// ── INIT ──
+document.addEventListener('DOMContentLoaded', () => {
+  renderAbsenList();
+  updateCounter();
+  updateRekapPekerja();
+  loadModels();
+});
+</script>
+</body>
+</html>
